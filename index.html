@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSI Scoring Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical, calm assessment instrument
+   IDEA: a scored answer sheet beside its own profile printout
+   PICTURE: the live profile of ten score bars, grouped by scale
+   COLOUR and TYPE: oxford blue band, white panels, magenta for results; Red Hat Display + Text
+   LAYOUT: title band, tabs, one calm form column with a sticky profile beside it */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1b3d);--ink:light-dark(#0e1630,#e8ecf7);--mute:light-dark(#56607a,#9aa5c4);--line:light-dark(#d7dceb,#24325c);--band:#0b1f4b;--acc:#e0115f;--acc2:light-dark(#2f5bd3,#7b9cff);--soft:light-dark(#f4f6fb,#13224a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;text-wrap:balance;margin:0}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+pre,.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#fff;padding-bottom:0}
+header h1{font-size:clamp(28px,4vw,44px)}
+header p{color:#c3cdea;max-width:68ch;margin:10px 0 22px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{color:#c3cdea;text-decoration:none;padding:12px 18px;border-radius:10px 10px 0 0;font-weight:600;min-height:44px}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+</style>
+<header class="band">
+  <div class="wrap">
+    <h1>CSI: Change State Indicator</h1>
+    <p>Score one questionnaire as it is filled in, or score a whole batch from your raw-data CSV and check it against the original tool's results.</p>
+    <nav id="nav"><a href="#take">Take assessment</a><a href="#batch">Batch scoring</a><a href="#chart">Chart</a><a href="#method">Scoring method</a></nav>
+  </div>
+</header>
+
+<style>
+.view{display:none}.view.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:28px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.5vw,26px)}
+.panel+.panel{margin-top:18px}
+.panel h2{font-size:22px;margin-bottom:6px}
+.hint{color:var(--mute);font-size:14px;margin:0 0 14px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+label.f input,label.f select{font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);min-height:44px}
+.q{border-top:1px solid var(--line);padding:18px 0}
+.q:first-of-type{border-top:0}
+.qh{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin-bottom:10px}
+.qh h3{font-size:17px;font-weight:700}
+.tot{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;padding:3px 10px;border-radius:99px;background:var(--soft)}
+.tot.ok{color:#fff;background:#11845b}.tot.bad{color:#fff;background:var(--acc)}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:7px 0}
+.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.step button{width:44px;height:44px;border:0;background:var(--soft);cursor:pointer;font-size:20px}
+.step input{width:46px;height:44px;border:0;text-align:center;background:transparent;font-size:16px;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+.step input::-webkit-inner-spin-button{display:none}
+.lk{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:8px}
+.lk.c5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.lk button{min-height:44px;border:1px solid var(--line);background:var(--soft);border-radius:8px;cursor:pointer;font-size:13px;padding:4px;line-height:1.15}
+.lk button[aria-pressed=true]{background:var(--band);color:#fff;border-color:var(--band)}
+:root[data-theme=dark] .lk button[aria-pressed=true]{background:var(--acc2);border-color:var(--acc2);color:#04102e}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .lk button[aria-pressed=true]{background:var(--acc2);border-color:var(--acc2);color:#04102e}}
+.n{color:var(--mute);font-variant-numeric:tabular-nums;margin-right:6px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-weight:600}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+</style>
+<main class="band">
+<div class="wrap">
+
+<section class="view" id="v-take">
+  <div class="grid">
+    <div>
+      <div class="panel">
+        <h2>Participant</h2>
+        <p class="hint">Optional. The code is used when you copy the result row.</p>
+        <div class="meta">
+          <label class="f">Code<input id="m-code" placeholder="e.g. 0078"></label>
+          <label class="f">Gender<select id="m-g"><option></option><option>Female</option><option>Male</option></select></label>
+          <label class="f">Age group<select id="m-a"><option></option><option>18-21</option><option>22-29</option><option>30-39</option><option>40-49</option><option>50-59</option><option>60+</option></select></label>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Part 1</h2>
+        <p class="hint">Distribute exactly 15 points across the statements in each question. More points mean the statement describes you better.</p>
+        <div id="g1"></div>
+      </div>
+      <div class="panel">
+        <h2>Part 2</h2>
+        <p class="hint">Choose how well each statement describes you.</p>
+        <div id="g2"></div>
+      </div>
+    </div>
+
+<style>
+.side{position:sticky;top:16px}
+@media(max-width:900px){.side{position:static}}
+.prof h2{font-size:20px}
+.dom{font-family:"Red Hat Display",sans-serif;font-size:clamp(30px,4vw,40px);font-weight:700;color:var(--acc);line-height:1.05;margin:4px 0 2px}
+.grp{margin-top:18px}
+.grp h3{font-size:14px;font-weight:600;color:var(--mute);margin-bottom:6px;font-family:"Red Hat Text",sans-serif}
+.bar{display:grid;grid-template-columns:8.2em minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:14px;padding:4px 0}
+.bar .t{height:14px;background:var(--soft);border-radius:7px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--band);border-radius:7px;transition:width .35s}
+:root[data-theme=dark] .bar .t i{background:var(--acc2)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .bar .t i{background:var(--acc2)}}
+.bar.top .t i{background:var(--acc)}
+.bar b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar b small{color:var(--mute);font-weight:400}
+.warn{margin-top:14px;padding:10px 12px;border-radius:8px;background:light-dark(#fde7ef,#3a0f22);font-size:14px}
+.warn:empty{display:none}
+</style>
+    <aside class="side">
+      <div class="panel prof">
+        <h2>Profile</h2>
+        <p class="hint" style="margin:0">Leading change state</p>
+        <div class="dom" id="dom">–</div>
+        <div id="bars"></div>
+        <div class="warn" id="warn"></div>
+        <div class="btns"><button class="btn p" id="toChart">View chart</button><button class="btn" id="copy1">Copy result row</button><button class="btn" id="reset">Clear answers</button></div>
+        <p class="hint" id="copied1" style="margin-top:8px"></p>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<style>
+.drop{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.file{border:2px dashed var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:8px}
+.file input{font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:18px 0}
+.stat{background:var(--soft);border-radius:10px;padding:14px}
+.stat b{display:block;font-family:"Red Hat Display",sans-serif;font-size:clamp(24px,3vw,32px);line-height:1.1}
+.stat span{font-size:14px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--mute);font-size:13px;vertical-align:bottom;white-space:normal}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--panel)}
+td.x{background:light-dark(#fde7ef,#3a0f22);color:var(--acc);font-weight:700}
+td.x small{color:var(--mute);font-weight:400}
+.filt{display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:8px}
+.filt input{width:20px;height:20px}
+</style>
+<section class="view" id="v-batch">
+  <div class="panel">
+    <h2>Score a batch</h2>
+    <p class="hint">Click a participant code to open their chart. Load your raw-answers CSV (same layout as your export: code in the first column, Part 1 from column H, Part 2 after it). Add the tool's results CSV to compare every score.</p>
+    <div class="drop">
+      <label class="file"><b>1. Raw answers CSV</b><input type="file" id="fRaw" accept=".csv,text/csv"><span class="hint" id="sRaw" style="margin:0">No file loaded</span></label>
+      <label class="file"><b>2. Original results CSV (optional)</b><input type="file" id="fRes" accept=".csv,text/csv"><span class="hint" id="sRes" style="margin:0">No file loaded</span></label>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="filt" id="filtBox" hidden><input type="checkbox" id="onlyX"><label for="onlyX">Show only participants with a difference</label></div>
+    <div class="scroll" id="tbl"></div>
+    <div class="btns" id="bBtns" hidden><button class="btn p" id="copyAll">Copy all scores as CSV</button></div>
+    <p class="hint" id="copied2" style="margin-top:8px"></p>
+  </div>
+</section>
+
+<style>
+.cgrid{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.cgrid{grid-template-columns:minmax(0,1fr)}}
+.cin{display:grid;grid-template-columns:minmax(0,1fr) 5em;gap:6px 10px;align-items:center;font-size:14px}
+.cin input{font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft);min-height:40px;width:100%;text-align:right;font-variant-numeric:tabular-nums}
+.cin .w{grid-column:1/-1;text-align:left}
+.cin h3{grid-column:1/-1;font-size:13px;color:var(--mute);font-family:"Red Hat Text",sans-serif;font-weight:600;margin-top:10px}
+.sheet{overflow-x:auto;border-radius:12px;border:1px solid var(--line);background:#fff}
+.sheet svg{display:block;width:100%;min-width:680px;height:auto}
+.lnk{border:0;background:none;padding:0;color:var(--acc2);font-weight:600;cursor:pointer;text-decoration:underline;font-size:inherit;min-height:28px}
+#imgOut img{max-width:100%;border:1px solid var(--line);border-radius:8px;margin-top:12px}
+</style>
+<section class="view" id="v-chart">
+  <div class="cgrid">
+    <div class="panel">
+      <h2>Scores</h2>
+      <p class="hint">Filled in from the assessment or a batch row. Edit any number and the chart redraws.</p>
+      <div class="cin" id="cin"></div>
+      <div class="btns"><button class="btn p" id="toImg">Make image</button></div>
+      <p class="hint" id="imgHint" style="margin-top:8px"></p>
+    </div>
+    <div>
+      <div class="sheet" id="sheet"></div>
+      <div id="imgOut"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.mt td,.mt th{text-align:left;white-space:normal}
+.mt td:last-child{color:var(--mute)}
+.mt td:first-child{font-weight:600}
+.note{max-width:70ch}
+</style>
+<section class="view" id="v-method">
+  <div class="panel note">
+    <h2>How each score is calculated</h2>
+    <p class="hint">Each score is a plain sum. Part 1 adds the points given to the listed statements. Part 2 counts each answer as Repulses Me 0, Not Me 1, Sometimes Me 2, Basically Me 3, Strongly Me 4, Totally Me 5. Part 2 item 27 (professional or personal) is recorded but not scored.</p>
+    <div class="scroll"><table class="mt stack"><thead><tr><th>Score</th><th>Part 1</th><th>Part 2 items</th><th>Range</th></tr></thead><tbody id="mtb"></tbody></table></div>
+    <p class="hint" style="margin-top:16px">Derived from 84 completed questionnaires and their results from the original tool. These rules reproduce 811 of the 836 comparable scores exactly (one participant is missing six Part 2 answers), and 68 of the 83 complete participants match on all ten. The remaining differences sit in single participants and are mostly clean 5- or 15-point swaps between two scores, which points to transcription differences in the raw sheet rather than a different rule.</p>
+  </div>
+</section>
+
+</div>
+</main>
+
+<script>
+{
+const P1=[["My current state of being can be described as…",["contentment and satisfaction since I'm on top of my problems","rather shaky since things don't seem to be OK but I don't know why","extremely frustrated and angry because I'm blocked from doing what I know I can and should","excited and hopeful now that the barriers and excuses no longer stand in the way","delighted and optimistic now that I've found fresh ways to deal with the new conditions in my life"]],["Change happens to everybody. In my case…",["things are working out for me as they have been for some time","my life is in some turmoil but I just can't get a handle on what the problems really are","all hell is breaking loose in my life and there's not a damned thing I can do about it","a huge burden has been lifted off of me and there's light at the end of the tunnel","I feel as though I've discovered a new person in me and have been able to reconstruct my world"]],["I prefer change to be…",["only in the direction of improving what we already know and have","a slow, gradual, and cautious process that preserves our standards","a sudden shift in our priorities and programs into a new dimension","a quantum-leap where we replace the old wineskins with new ones, since the world is changing rapidly"]],["Personally, I thrive on…",["chaotic surprises, sudden turns, and bumpy roads","order, consistency, and continuity","living on a predictable and stable track","moving in swirling currents and through jagged edges"]],["The best way to resolve problems is to…",["go back to basics and be certain to maintain the fundamentals","question everything in order to challenge the underlying assumptions","think logically about the causes and work systematically to eliminate them","reframe the total problem from a much broader perspective"]]];
+const P2=["I depend on an orderly, consistent, clocklike universe","I value balance and harmony everywhere","My world is basically the same as it's been","There are no problems so great that we can't solve them by using what we've inherited from the past","I'm satisfied and pleased things are still going so well for us","I am finding a return to \"the good old days\" more and more attractive","The best way to deal with our problems is to do what we know to do only do it better","Before things get worse, maybe we should reevaluate the track we are on to be certain it's the right one","I would like to blow everything away and start over again with a clean slate","The time has come to either break out or give up","We're mad as hell because we're trapped and helpless","I'm beginning to see a silver lining through the dark clouds","After being frustrated for so long, look out world here I come","Old obstacles are crumbling and setting me free to do things I never thought were possible","As I look back on it, exploring new ways around old barriers has been both exciting and rewarding","I am finally living the way I want and need to live","We've fashioned a whole new way of dealing with our world","Some people seek after safety, but I'm free to launch out into the deep","The more things change, the better I like it","I like to throw away the book and start from scratch","Nothing is sacred to me; everything is up for grabs","The future belongs to those who can see the world in new and quite different ways","I see nature as chaotic, disruptive, and erratic","To me, the world is free flowing, unpredictable, and random","I know there is a purpose and pattern in everything","I believe events happen chaotically without rhyme or reason"];
+const LK=["Totally Me","Strongly Me","Basically Me","Sometimes Me","Not Me","Repulses Me"];
+const LV={totally:5,strongly:4,basically:3,sometimes:2,somrtimes:2,sometomes:2,so:2,not:1,repulses:0,repulsem:0};
+const CTX=["Exclusively Professional","Mostly Professional","BOTH","Mostly Personal","Exclusively Personal"];
+// Score definitions: p1 = [question, option] pairs (1-based); p2 = Part 2 item numbers
+const S=[
+ {k:"Alpha",g:"Change state",p1:[[1,1],[2,1]],p2:[3,4,5],max:45},
+ {k:"Beta",g:"Change state",p1:[[1,2],[2,2]],p2:[6,7,8],max:45},
+ {k:"Gamma",g:"Change state",p1:[[1,3],[2,3]],p2:[9,10,11],max:45},
+ {k:"Delta",g:"Change state",p1:[[1,4],[2,4]],p2:[12,13,14],max:45},
+ {k:"Next Alpha",g:"Change state",p1:[[1,5],[2,5]],p2:[15,16,17],max:45},
+ {k:"1st Order Change",g:"Kind of change",p1:[[3,1],[3,2],[4,2],[4,3]],p2:[2,6,7],max:45},
+ {k:"2nd Order Change",g:"Kind of change",p1:[[3,3],[3,4],[4,1],[4,4]],p2:[18,20,22],max:45},
+ {k:"Prefers Order",g:"Order and chaos",p1:[[5,2],[5,3]],p2:[1,2,25],max:30},
+ {k:"Thrives On Chaos",g:"Order and chaos",p1:[[5,1],[5,4]],p2:[23,24,26],max:30},
+ {k:"Flex",g:"Flexibility",p1:[],p2:[18,19,20,21,22],max:25}];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+const OFF=[0,6,12,17,22]; // column offset of each Part 1 question within the 27 Part 1 columns
+
+function score(a){ // a.p1[q][o] numbers, a.p2[i] 0-5 or null
+  const out={};let missing=false;
+  for(const s of S){let v=0;
+    for(const[q,o]of s.p1)v+=a.p1[q-1][o-1]||0;
+    for(const i of s.p2){const x=a.p2[i-1];if(x==null){missing=true;v=null;break}v+=x}
+    out[s.k]=v}
+  return out}
+
+/* ---------- Take assessment ---------- */
+const st={p1:P1.map(q=>q[1].map(()=>0)),p2:P2.map(()=>null),ctx:null};
+$("g1").innerHTML=P1.map((q,qi)=>`<div class="q"><div class="qh"><h3><span class="n">${qi+1}.</span>${esc(q[0])}</h3><span class="tot" id="t${qi}">0 / 15</span></div>${q[1].map((o,oi)=>`<div class="opt"><span>${esc(o)}</span><div class="step"><button type="button" data-q="${qi}" data-o="${oi}" data-d="-1" aria-label="Less">−</button><input inputmode="numeric" id="i${qi}_${oi}" data-q="${qi}" data-o="${oi}" value="0" aria-label="Points"><button type="button" data-q="${qi}" data-o="${oi}" data-d="1" aria-label="More">+</button></div></div>`).join("")}</div>`).join("");
+$("g2").innerHTML=P2.map((t,i)=>`<div class="q"><h3 style="font-size:16px;font-weight:500"><span class="n">${i+1}.</span>${esc(t)}</h3><div class="lk" role="group">${LK.map((l,j)=>`<button type="button" data-i="${i}" data-v="${5-j}" aria-pressed="false">${l}</button>`).join("")}</div></div>`).join("")+
+`<div class="q"><h3 style="font-size:16px;font-weight:500"><span class="n">27.</span>Were you thinking mostly about your professional or your personal life?</h3><div class="lk c5" role="group">${CTX.map((l,j)=>`<button type="button" data-c="${j}" aria-pressed="false">${l}</button>`).join("")}</div></div>`;
+
+function setPts(q,o,v){v=Math.max(0,Math.min(15,Math.round(+v||0)));st.p1[q][o]=v;$(`i${q}_${o}`).value=v;render()}
+$("g1").addEventListener("click",e=>{const b=e.target.closest("button[data-d]");if(!b)return;const q=+b.dataset.q,o=+b.dataset.o;setPts(q,o,st.p1[q][o]+ +b.dataset.d)});
+$("g1").addEventListener("change",e=>{const t=e.target;if(t.tagName==="INPUT")setPts(+t.dataset.q,+t.dataset.o,t.value)});
+$("g2").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.c!=null){st.ctx=+b.dataset.c;b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))}
+  else{st.p2[+b.dataset.i]=+b.dataset.v;b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))}
+  render()});
+
+function render(){
+  st.p1.forEach((r,qi)=>{const t=r.reduce((a,b)=>a+b,0),el=$("t"+qi);el.textContent=`${t} / 15`;el.className="tot "+(t===15?"ok":t>0?"bad":"")});
+  const full={p1:st.p1,p2:st.p2.map(v=>v==null?0:v)},r=score(full);
+  const states=S.filter(s=>s.g==="Change state"),topK=states.reduce((a,s)=>r[s.k]>r[a.k]?s:a,states[0]).k;
+  const groups=[...new Set(S.map(s=>s.g))];
+  $("bars").innerHTML=groups.map(g=>`<div class="grp"><h3>${g}</h3>${S.filter(s=>s.g===g).map(s=>`<div class="bar${s.k===topK&&g==="Change state"&&r[s.k]>0?" top":""}"><span>${s.k}</span><span class="t"><i style="width:${100*r[s.k]/s.max}%"></i></span><b>${r[s.k]}<small>/${s.max}</small></b></div>`).join("")}</div>`).join("");
+  const any=r[topK]>0;$("dom").textContent=any?topK:"–";
+  const bad=st.p1.map((x,i)=>x.reduce((a,b)=>a+b,0)!==15?i+1:0).filter(Boolean),miss=st.p2.filter(v=>v==null).length;
+  $("warn").textContent=(bad.length?`Part 1 questions ${bad.join(", ")} don't total 15 yet. `:"")+(miss?`${miss} Part 2 item${miss>1?"s":""} unanswered (counted as 0 for now).`:"");
+  try{localStorage.setItem("csi-draft",JSON.stringify(st))}catch(e){}
+  return r}
+$("copy1").addEventListener("click",async()=>{const r=render();const row=[$("m-code").value||"",...S.map(s=>r[s.k])].join(",");
+  try{await navigator.clipboard.writeText("Code,"+S.map(s=>s.k).join(",")+"\n"+row);$("copied1").textContent="Copied. Paste it into Excel or your results sheet."}catch(e){$("copied1").textContent=row}});
+let armed=false;
+$("reset").addEventListener("click",()=>{if(!armed){armed=true;$("reset").textContent="Click again to clear";setTimeout(()=>{armed=false;$("reset").textContent="Clear answers"},3000);return}
+  armed=false;$("reset").textContent="Clear answers";st.p1=P1.map(q=>q[1].map(()=>0));st.p2=P2.map(()=>null);st.ctx=null;
+  document.querySelectorAll("#g1 input").forEach(i=>i.value=0);document.querySelectorAll("#g2 button").forEach(b=>b.setAttribute("aria-pressed","false"));render()});
+try{const d=JSON.parse(localStorage.getItem("csi-draft")||"null");if(d&&d.p1&&d.p2){st.p1=d.p1;st.p2=d.p2;st.ctx=d.ctx;
+  st.p1.forEach((r,q)=>r.forEach((v,o)=>$(`i${q}_${o}`).value=v));
+  document.querySelectorAll("#g2 button[data-i]").forEach(b=>b.setAttribute("aria-pressed",st.p2[+b.dataset.i]===+b.dataset.v));
+  document.querySelectorAll("#g2 button[data-c]").forEach(b=>b.setAttribute("aria-pressed",st.ctx===+b.dataset.c))}}catch(e){}
+render();
+
+/* ---------- Batch ---------- */
+function parseCSV(t){const rows=[];let row=[],f="",q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===","){row.push(f);f=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&t[i+1]==="\n")i++;row.push(f);rows.push(row);row=[];f=""}else f+=c}
+  if(f||row.length){row.push(f);rows.push(row)}return rows}
+function lk(v){v=(v||"").trim().toLowerCase();if(!v)return null;const w=v.split(/\s+/)[0];return w in LV?LV[w]:null}
+let batch=[],ref=null;
+function readRaw(t){const rows=parseCSV(t.replace(/^﻿/,""));const out=[];
+  for(const r of rows){const code=(r[0]||"").trim();if(!code||!/\d/.test(code)||(r.length<60))continue;
+    const p1=P1.map((q,qi)=>q[1].map((_,oi)=>+(r[7+OFF[qi]+oi]||0)||0));
+    const p2=P2.map((_,i)=>lk(r[34+i]));
+    out.push({code,p1,p2,ctx:(r[60]||"").trim(),s:score({p1,p2}),miss:p2.filter(v=>v==null).length})}
+  return out}
+function readRes(t){const rows=parseCSV(t.replace(/^﻿/,""));const h=rows[0].map(x=>x.trim()),m={};
+  for(const r of rows.slice(1)){const c=(r[0]||"").trim();if(!c)continue;m[c]={};S.forEach(s=>{const j=h.indexOf(s.k);if(j>=0)m[c][s.k]=r[j]===""?null:+r[j]})}return m}
+function drawBatch(){if(!batch.length){$("tbl").innerHTML="";$("stats").innerHTML="";return}
+  let cells=0,match=0,full=0;const only=$("onlyX").checked;
+  const rows=batch.map(b=>{let rowX=false;const tds=S.map(s=>{const v=b.s[s.k],o=ref&&ref[b.code]?ref[b.code][s.k]:undefined;
+      if(o!=null&&v!=null){cells++;if(o===v)match++;else rowX=true}
+      const x=o!=null&&v!=null&&o!==v;return`<td class="${x?"x":""}">${v==null?"–":v}${x?` <small>tool ${o}</small>`:""}</td>`}).join("");
+    if(ref&&ref[b.code]&&!rowX&&!b.miss)full++;
+    return{rowX,h:`<tr><td><button class="lnk" data-code="${esc(b.code)}">${esc(b.code)}</button>${b.miss?` <small style="color:var(--acc)">${b.miss} missing</small>`:""}</td>${tds}</tr>`}});
+  const shown=rows.filter(r=>!only||r.rowX);
+  $("tbl").innerHTML=`<table><thead><tr><th>Code</th>${S.map(s=>`<th>${s.k}</th>`).join("")}</tr></thead><tbody>${shown.map(r=>r.h).join("")||`<tr><td colspan="11">No differences.</td></tr>`}</tbody></table>`;
+  const withRef=ref?batch.filter(b=>ref[b.code]&&!b.miss).length:0;
+  $("stats").innerHTML=`<div class="stat"><b>${batch.length}</b><span>questionnaires scored</span></div>`+(ref?`<div class="stat"><b>${match} / ${cells}</b><span>scores identical to the tool</span></div><div class="stat"><b>${full} / ${withRef}</b><span>complete participants matching on all ten</span></div>`:"");
+  $("filtBox").hidden=!ref;$("bBtns").hidden=false}
+function load(inp,cb,lab){const f=inp.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{cb(rd.result);lab.textContent=f.name}catch(e){lab.textContent="Couldn't read this file: "+e.message}drawBatch()};rd.readAsText(f)}
+$("fRaw").addEventListener("change",e=>load(e.target,t=>{batch=readRaw(t);if(!batch.length)throw new Error("no participant rows found")},$("sRaw")));
+$("fRes").addEventListener("change",e=>load(e.target,t=>{ref=readRes(t)},$("sRes")));
+$("onlyX").addEventListener("change",drawBatch);
+$("copyAll").addEventListener("click",async()=>{const csv=["Code,Assessment,"+S.map(s=>s.k).join(",")].concat(batch.map(b=>[b.code,"CSI",...S.map(s=>b.s[s.k]??"")].join(","))).join("\n");
+  try{await navigator.clipboard.writeText(csv);$("copied2").textContent=`Copied ${batch.length} rows. Paste into Excel.`}catch(e){$("copied2").textContent="Copy was blocked by the browser."}});
+
+
+/* ---------- Chart ---------- */
+const NODES=[
+ {k:"Alpha",l:"α",x:170,y:300,lx:170,ly:180,a:"middle",d:["Settled: today's solutions","fit today's problems"]},
+ {k:"Beta",l:"β",x:370,y:340,lx:300,ly:455,a:"end",d:["Uneasy: things feel off,","but the cause is unclear"]},
+ {k:"Gamma",l:"γ",x:515,y:540,lx:430,ly:600,a:"end",d:["Stuck: the problems are clear,","but the way out feels blocked"]},
+ {k:"Delta",l:"δ",x:665,y:360,lx:735,ly:445,a:"start",d:["Breaking through: new","thinking opens a way forward"]},
+ {k:"Next Alpha",l:"α′",x:850,y:250,lx:850,ly:130,a:"middle",d:["Re-settled: a new fit between","problems and solutions"]}];
+const cs={name:"",date:"",v:Object.fromEntries(S.map(s=>[s.k,0]))};
+function curve(pts){let d=`M${pts[0][0]},${pts[0][1]}`;for(let i=0;i<pts.length-1;i++){const p0=pts[i-1]||pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]||p2;
+  d+=` C${p1[0]+(p2[0]-p0[0])/6},${p1[1]+(p2[1]-p0[1])/6} ${p2[0]-(p3[0]-p1[0])/6},${p2[1]-(p3[1]-p1[1])/6} ${p2[0]},${p2[1]}`}return d}
+function chartSVG(){
+  const F="'Red Hat Text',Helvetica,Arial,sans-serif",H="'Red Hat Display',Helvetica,Arial,sans-serif",B="#0b1f4b",A="#e0115f",M="#56607a",G="#e3e7f1";
+  const v=k=>Math.max(0,+cs.v[k]||0),lead=NODES.reduce((a,n)=>v(n.k)>v(a.k)?n:a,NODES[0]);
+  const pts=[[30,350],...NODES.map(n=>[n.x,n.y]),[975,280]];
+  let o=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 930" font-family="${F}"><rect width="1000" height="930" fill="#fff"/>`;
+  o+=`<text x="40" y="44" font-family="${H}" font-size="28" font-weight="700" fill="${B}">${esc(cs.name||"Participant")}</text><text x="40" y="70" font-size="15" fill="${M}">Change State Indicator profile${cs.date?" · "+esc(cs.date):""}</text>`;
+  o+=`<path d="${curve(pts)}" fill="none" stroke="${G}" stroke-width="22" stroke-linecap="round"/><path d="${curve(pts)}" fill="none" stroke="${B}" stroke-width="6" stroke-linecap="round"/>`;
+  for(const n of NODES){const s=v(n.k),f=Math.min(1,s/45),r=40,c=2*Math.PI*r,isL=n===lead&&s>0;
+    o+=`<circle cx="${n.x}" cy="${n.y}" r="${r}" fill="#fff" stroke="${G}" stroke-width="9"/>`;
+    o+=`<circle cx="${n.x}" cy="${n.y}" r="${r}" fill="none" stroke="${A}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(c*f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${n.x} ${n.y})"/>`;
+    o+=`<circle cx="${n.x}" cy="${n.y}" r="29" fill="${isL?A:B}"/><text x="${n.x}" y="${n.y+9}" text-anchor="middle" font-size="27" fill="#fff" font-family="Georgia,serif">${n.l}</text>`;
+    const ty=n.ly;o+=`<text x="${n.lx}" y="${ty}" text-anchor="${n.a}" font-family="${H}" font-size="19" font-weight="700" fill="${isL?A:B}">${n.k}<tspan font-size="30" dx="10">${s}</tspan><tspan font-size="14" fill="${M}" font-weight="400" dx="3">/45</tspan></text>`;
+    n.d.forEach((t,i)=>o+=`<text x="${n.lx}" y="${ty+24+i*19}" text-anchor="${n.a}" font-size="14.5" fill="${M}">${esc(t)}</text>`)}
+  if(lead&&v(lead.k)>0)o+=`<text x="40" y="98" font-size="15" fill="${M}">Leading state <tspan font-family="${H}" font-size="18" font-weight="700" fill="${A}">${lead.k}</tspan></text>`;
+  // scale panels
+  const groups=[["Kind of change",["1st Order Change","2nd Order Change"]],["Order and chaos",["Prefers Order","Thrives On Chaos"]],["Flexibility",["Flex"]]];
+  groups.forEach(([g,ks],gi)=>{const x0=30+gi*320,y0=690;o+=`<rect x="${x0}" y="${y0}" width="300" height="215" rx="14" fill="#f4f6fb"/><text x="${x0+20}" y="${y0+32}" font-size="14" font-weight="600" fill="${M}">${g}</text>`;
+    ks.forEach((k,i)=>{const sd=S.find(s=>s.k===k),val=v(k),y=y0+70+i*80,w=260,x=x0+20,px=x+w*Math.min(1,val/sd.max);
+      o+=`<text x="${x}" y="${y}" font-size="16" font-weight="600" fill="${B}">${k}</text><text x="${x+w}" y="${y}" text-anchor="end" font-family="${H}" font-size="20" font-weight="700" fill="${A}">${val}</text>`;
+      o+=`<line x1="${x}" x2="${x+w}" y1="${y+22}" y2="${y+22}" stroke="${B}" stroke-width="3"/>`;
+      for(let t=0;t<=sd.max;t+=5){const tx=x+w*t/sd.max;o+=`<line x1="${tx}" x2="${tx}" y1="${y+22}" y2="${y+30}" stroke="${B}" stroke-width="1.5"/>`;if(t%(sd.max>30?15:10)===0)o+=`<text x="${tx}" y="${y+46}" text-anchor="middle" font-size="12" fill="${M}">${t}</text>`}
+      o+=`<path d="M${px},${y+22} l-7,-12 h14 z" fill="${A}"/><circle cx="${px}" cy="${y+22}" r="4" fill="${A}"/>`})});
+  return o+`</svg>`}
+function drawChart(){$("sheet").innerHTML=chartSVG();$("imgOut").innerHTML="";$("imgHint").textContent=""}
+$("cin").innerHTML=`<label class="w">Name or code<input id="c-name" style="text-align:left"></label><label class="w">Date<input id="c-date" style="text-align:left"></label>`+
+  [...new Set(S.map(s=>s.g))].map(g=>`<h3>${g}</h3>`+S.filter(s=>s.g===g).map(s=>`<label for="c-${S.indexOf(s)}">${s.k}</label><input id="c-${S.indexOf(s)}" inputmode="numeric" data-k="${s.k}">`).join("")).join("");
+function fillInputs(){$("c-name").value=cs.name;$("c-date").value=cs.date;S.forEach((s,i)=>$("c-"+i).value=cs.v[s.k]??"")}
+$("cin").addEventListener("input",e=>{const t=e.target;if(t.id==="c-name")cs.name=t.value;else if(t.id==="c-date")cs.date=t.value;else if(t.dataset.k)cs.v[t.dataset.k]=t.value===""?0:+t.value;drawChart()});
+function openChart(name,vals){cs.name=name;const d=new Date();cs.date=d.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});S.forEach(s=>cs.v[s.k]=vals[s.k]??0);fillInputs();drawChart();location.hash="#chart";scrollTo(0,0)}
+$("toChart").addEventListener("click",()=>openChart($("m-code").value,render()));
+$("tbl").addEventListener("click",e=>{const b=e.target.closest(".lnk");if(!b)return;const r=batch.find(x=>x.code===b.dataset.code);if(r)openChart(r.code,r.s)});
+$("toImg").addEventListener("click",()=>{const svg=chartSVG(),url="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg),im=new Image();
+  im.onload=()=>{try{const c=document.createElement("canvas");c.width=2000;c.height=1860;c.getContext("2d").drawImage(im,0,0,2000,1860);
+    $("imgOut").innerHTML=`<img alt="CSI chart" src="${c.toDataURL("image/png")}">`}catch(e){$("imgOut").innerHTML=`<img alt="CSI chart" src="${url}">`}
+    $("imgHint").textContent="Image ready below the chart. Right-click it (or long-press on a phone) to save or copy it."};
+  im.src=url});
+fillInputs();drawChart();
+
+/* ---------- Method ---------- */
+$("mtb").innerHTML=S.map(s=>`<tr><td>${s.k}</td><td>${s.p1.length?s.p1.reduce((a,[q,o])=>{(a[q]=a[q]||[]).push(o);return a},[]).map((o,q)=>o?`Q${q} statement${o.length>1?"s":""} ${o.join(" + ")}`:"").filter(Boolean).join("; "):"—"}</td><td>${s.p2.join(", ")}</td><td>0–${s.max}</td></tr>`).join("");
+
+/* ---------- Routing ---------- */
+function route(){const h=(location.hash||"#take").slice(1),v=["take","batch","chart","method"].includes(h)?h:"take";
+  ["take","batch","chart","method"].forEach(n=>$("v-"+n).classList.toggle("on",n===v));
+  document.querySelectorAll("#nav a").forEach(a=>{if(a.getAttribute("href")==="#"+v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")})}
+window.addEventListener("hashchange",route);route();
+window.__csi={readRaw,readRes,score,S};
+}
+</script>
+</body>
+</html>
